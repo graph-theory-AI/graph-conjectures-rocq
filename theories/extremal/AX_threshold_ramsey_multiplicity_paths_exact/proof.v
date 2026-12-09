@@ -1,0 +1,11 @@
+From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require Import
+  main(AX_threshold_ramsey_multiplicity_paths_exact).
+From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require disproof.
+
+Theorem AX_threshold_ramsey_multiplicity_paths_exact_fails :
+  ~ AX_threshold_ramsey_multiplicity_paths_exact.
+Proof. exact disproof.disproof. Qed.
+
+Check (AX_threshold_ramsey_multiplicity_paths_exact_fails :
+  ~ GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact.main.AX_threshold_ramsey_multiplicity_paths_exact).
+Print Assumptions AX_threshold_ramsey_multiplicity_paths_exact_fails.
