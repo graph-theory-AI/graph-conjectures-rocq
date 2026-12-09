@@ -324,3 +324,156 @@ Qed.
 
 Lemma bimatching0 (X Y : finType) (E : X -> Y -> bool) : bimatching E set0.
 Proof. by apply/bimatchingP; split=> [e|e f|e f]; rewrite inE. Qed.
+
+(** ** Egerváry's theorem: duality for weighted bipartite matchings
+
+For weights [w : L -> R -> nat] on the pairs of two finite types, there are a matching [M] and a
+cover [(a, b)] ([w l r <= a l + b r] for all [l] and [r]) whose value [\sum_l a l + \sum_r b r]
+is at most the weight of [M] ([egervary]).
+
+The proof is by induction on the value of a cover.  König's theorem, applied to the tight pairs
+([w l r = a l + b r]) at the vertices [l] with [0 < a l], either gives a matching of tight pairs
+covering these vertices, or a vertex cover [(A, B)] that decreases the value: subtract 1 from
+[a] outside [A] and add 1 to [b] on [B] ([left_step]; [right_step] is the symmetric case).  The
+two matchings, for the left and for the right side, are merged into one ([bimatching_merge], a
+weak form of the Mendelsohn-Dulmage theorem), whose weight is then the value of the cover. *)
+
+Section Matchings.
+Variables (L R : finType).
+Implicit Types (E : L -> R -> bool) (M N : {set L * R}).
+
+Lemma bimatching_mono E E' M :
+  (forall l r, E l r -> E' l r) -> bimatching E M -> bimatching E' M.
+Proof. by move=> EE' /bimatchingP[h1 h2 h3]; apply/bimatchingP; split=> // e /h1/EE'. Qed.
+
+Lemma bimatching_swap E M :
+  bimatching E M -> bimatching (fun r l => E l r) [set (e.2, e.1) | e in M].
+Proof.
+move=> /bimatchingP[h1 h2 h3]; apply/bimatchingP; split.
+- by move=> _ /imsetP[e eM ->]; apply: h1.
+- by move=> _ _ /imsetP[e eM ->] /imsetP[f fM ->] /= /(h3 _ _ eM fM)->.
+- by move=> _ _ /imsetP[e eM ->] /imsetP[f fM ->] /= /(h2 _ _ eM fM)->.
+Qed.
+
+(** A matching covering the left ends of [M1] and the right ends of [M2].  Starting from [M1],
+    add an edge [(x, y)] of [M2] whose end [y] is not covered, and remove the edge at [x]. *)
+Lemma bimatching_merge E M1 M2 : bimatching E M1 -> bimatching E M2 ->
+  exists2 N, bimatching E N &
+    ([set e.1 | e in M1] \subset [set e.1 | e in N]) &&
+    ([set e.2 | e in M2] \subset [set e.2 | e in N]).
+Proof.
+move=> mM1 /bimatchingP[g1 g2 _].
+suff: forall N, bimatching E N -> [set e.1 | e in M1] \subset [set e.1 | e in N] ->
+    exists2 N', bimatching E N' &
+      ([set e.1 | e in M1] \subset [set e.1 | e in N']) &&
+      ([set e.2 | e in M2] \subset [set e.2 | e in N']).
+  by move=> /(_ M1 mM1 (subxx _)).
+move=> N; have [n] := ubnP #|M2 :\: N|; elim: n N => // n IH N lt mN sub1.
+have [sub2|] := boolP ([set e.2 | e in M2] \subset [set e.2 | e in N]).
+  by exists N; rewrite ?sub1.
+case/subsetPn => _ /imsetP[[x y] xyM2 ->] /= yN.
+have xyN : (x, y) \notin N by apply: contraNN yN => xyN; apply/imsetP; exists (x, y).
+have /bimatchingP[h1 h2 h3] := mN.
+pose N' := (x, y) |: [set e in N | e.1 != x].
+apply: (IH N').
+- apply: (@leq_trans #|M2 :\: N|) => //; apply/proper_card/properP; split; last first.
+    by exists (x, y); rewrite !inE ?eqxx //= xyM2 andbT.
+  apply/subsetP => e; rewrite !inE negb_or negb_and negbK => /andP[/andP[exy eN] eM2].
+  rewrite eM2 andbT; case/orP: eN => // /eqP ex; apply: contra exy => _.
+  by apply/eqP/(g2 _ _ eM2 xyM2).
+- apply/bimatchingP; split.
+  + by move=> e; rewrite !inE => /predU1P[->|/andP[/h1 //]]; apply: g1.
+  + move=> e f; rewrite !inE => /predU1P[->|/andP[eN ex]] /predU1P[->|/andP[fN fx]] //=.
+    * by move=> xf; rewrite -xf eqxx in fx.
+    * by move=> ex'; rewrite ex' eqxx in ex.
+    * exact: h2.
+  + move=> e f; rewrite !inE => /predU1P[->|/andP[eN _]] /predU1P[->|/andP[fN _]] //=.
+    * by move=> yf; case/imsetP: yN; exists f.
+    * by move=> ey; case/imsetP: yN; exists e.
+    * exact: h3.
+- apply: subset_trans sub1 _; apply/subsetP => _ /imsetP[e eN ->].
+  by apply/imsetP; have [ex|ex] := eqVneq e.1 x; [exists (x, y) | exists e];
+    rewrite ?inE ?eqxx ?eN ?ex ?orbT.
+Qed.
+
+End Matchings.
+
+Section EgervaryStep.
+Variables (L R : finType) (w : L -> R -> nat).
+Implicit Types (a : L -> nat) (b : R -> nat).
+
+(** [(a, b)] is a cover of the weights, of value [cover_value a b]; the pair [(l, r)] is
+    tight. *)
+Local Definition wcover a b := forall l r, w l r <= a l + b r.
+Local Definition cover_value a b := \sum_l a l + \sum_r b r.
+Local Definition tight a b l r := w l r == a l + b r.
+
+Local Lemma left_step a b : wcover a b ->
+  (exists2 M, bimatching (tight a b) M & [set l | 0 < a l] \subset [set e.1 | e in M]) \/
+  exists a' b', wcover a' b' /\ cover_value a' b' < cover_value a b.
+Proof.
+move=> cov; pose P := [set l | 0 < a l].
+have [M [A [B [mM cAB le inA _]]]] := konig_bimatching (fun l r => (0 < a l) && tight a b l r).
+have AP : A \subset P by apply/subsetP => l /inA /existsP[r /andP[pos _]]; rewrite inE.
+have [lt|ge] := ltnP (#|A| + #|B|) #|P|; last first.
+  have /bimatchingP[h1 h2 _] := mM.
+  left; exists M; first by apply: bimatching_mono mM => l r /andP[].
+  have sub : [set e.1 | e in M] \subset P.
+    by apply/subsetP => _ /imsetP[e /h1 /andP[pos _] ->]; rewrite inE.
+  rewrite -(subset_leqif_card sub).2 eqn_leq subset_leq_card //= card_in_imset //.
+  exact: leq_trans ge le.
+right; pose a' l := a l - (l \in P :\: A); exists a', (fun r => b r + (r \in B)); split.
+  move=> l r; rewrite /a'; have [lPA|_] := boolP (l \in P :\: A); last first.
+    by rewrite subn0 (leq_trans (cov l r)) // leq_add2l leq_addr.
+  have pos : 0 < a l by move: lPA; rewrite !inE => /andP[].
+  have [rB|rB] := boolP (r \in B); first by rewrite addn1 addnS -addSn subn1 prednK ?cov.
+  rewrite /= addn0 addnBAC // leq_subRL ?(leq_trans pos (leq_addr _ _)) // add1n ltn_neqAle.
+  rewrite cov andbT; have /implyP/contraNN := forallP (forallP cAB l) r.
+  by rewrite negb_or rB andbT pos /=; apply; move: lPA; rewrite !inE => /andP[].
+have ea : \sum_l a l = \sum_l a' l + #|P :\: A|.
+  rewrite -sum_mem -big_split; apply: eq_bigr => l _ /=; rewrite /a' subnK //.
+  by case: (boolP (l \in P :\: A)) => //; rewrite !inE => /andP[_ ->].
+rewrite /cover_value ea big_split /= sum_mem -addnA ltn_add2l [X in _ < X]addnC ltn_add2l.
+by rewrite cardsD (setIidPr AP) ltn_subRL.
+Qed.
+
+End EgervaryStep.
+
+Section Egervary.
+Variables (L R : finType) (w : L -> R -> nat).
+Implicit Types (a : L -> nat) (b : R -> nat).
+
+Local Lemma right_step a b : wcover w a b ->
+  (exists2 M, bimatching (tight w a b) M & [set r | 0 < b r] \subset [set e.2 | e in M]) \/
+  exists a' b', wcover w a' b' /\ cover_value a' b' < cover_value a b.
+Proof.
+move=> cov; have cov' : wcover (fun r l => w l r) b a by move=> r l; rewrite addnC.
+have [[M' mM' sub]|[b' [a' [cov'' lt]]]] := left_step cov'; [left | right].
+  exists [set (e.2, e.1) | e in M'].
+    by apply: bimatching_mono (bimatching_swap mM') => l r; rewrite /tight addnC.
+  apply: subset_trans sub _; apply/subsetP => _ /imsetP[e eM' ->].
+  by apply/imsetP; exists (e.2, e.1); rewrite ?imset_f.
+exists a', b'; split; first by move=> l r; rewrite addnC; apply: cov''.
+by rewrite /cover_value addnC [X in _ < X]addnC.
+Qed.
+
+(** Egerváry's theorem. *)
+Theorem egervary : exists M (a : L -> nat) (b : R -> nat),
+  [/\ bimatching (fun _ _ => true) M, forall l r, w l r <= a l + b r &
+      \sum_l a l + \sum_r b r <= \sum_(e in M) w e.1 e.2].
+Proof.
+suff: forall a b, wcover w a b -> exists M a b, [/\ bimatching (fun _ _ => true) M,
+    wcover w a b & cover_value a b <= \sum_(e in M) w e.1 e.2].
+  move=> /(_ (fun l => \sum_r w l r) (fun _ => 0)); apply=> l r.
+  by rewrite addn0 (bigD1 r) //= leq_addr.
+move=> a b; have [n] := ubnP (cover_value a b); elim: n a b => // n IH a b lt cov.
+have [[M1 m1 s1]|[a' [b' [cov' lt']]]] := left_step cov; last exact: IH (leq_trans lt' lt) cov'.
+have [[M2 m2 s2]|[a' [b' [cov' lt']]]] := right_step cov; last exact: IH (leq_trans lt' lt) cov'.
+have [N mN /andP[sN1 sN2]] := bimatching_merge m1 m2.
+exists N, a, b; split=> //; first exact: bimatching_mono mN.
+have /bimatchingP[h1 h2 h3] := mN.
+rewrite /cover_value (sum_support (subset_trans s1 sN1)) (sum_support (subset_trans s2 sN2)).
+by rewrite !big_imset //= -big_split; apply/eq_leq/eq_bigr => e /h1 /eqP ->.
+Qed.
+
+End Egervary.

@@ -626,3 +626,80 @@ Lemma card_le_chi_alpha : #|G| <= χ([set: G]) * α(G).
 Proof. by rewrite -[#|G|]muln1; apply/weighted_colorable_alpha/chi_weighted_colorable. Qed.
 
 End WeightedColoringAlpha.
+
+(** ** Greedy list colouring along a ranking
+
+Colour the vertices by increasing rank, each with a colour of its list that is not used by its
+earlier neighbours.  This succeeds if adjacent vertices of equal rank have disjoint lists, and
+if each vertex has fewer earlier neighbours with an intersecting list than colours in its list
+([rank_list_coloring]). *)
+
+Section GreedyListColoring.
+Variables (G : sgraph) (C : finType) (L : G -> {set C}) (rk : G -> nat).
+
+(** The neighbours of [x] of smaller rank whose list meets that of [x]. *)
+Definition earlier_neighbors (x : G) : {set G} :=
+  [set y | y -- x & (rk y < rk x) && ~~ [disjoint L x & L y]].
+
+Hypothesis rk_disj : forall x y : G, x -- y -> rk x = rk y -> [disjoint L x & L y].
+Hypothesis earlier_lt : forall x : G, #|earlier_neighbors x| < #|L x|.
+
+Lemma rank_list_coloring : list_colorable L.
+Proof.
+have Lne v : exists c, c \in L v by apply/set0Pn; rewrite -card_gt0 (leq_trans _ (earlier_lt v)).
+suff /(_ [set: G])[f [fL fP]] : forall W : {set G}, exists f : G -> C,
+    {in W, forall v, f v \in L v} /\ {in W &, forall x y, x -- y -> f x != f y}.
+  by exists f; split=> [v|x y]; [apply: fL | apply: fP].
+move=> W; have [n] := ubnP #|W|; elim: n W => // n IH W; rewrite ltnS => Wn.
+have [->|[v0 v0W]] := set_0Vmem W.
+  by exists (fun v => xchoose (Lne v)); split=> // v; rewrite inE.
+pose v := [arg max_(u > v0 in W) rk u].
+have [vW vmax] : v \in W /\ forall u, u \in W -> rk u <= rk v.
+  by rewrite /v; case: arg_maxnP.
+have [|f [fL fP]] := IH (W :\ v); first by move: Wn; rewrite (cardsD1 v) vW.
+pose U := f @: [set y in W :\ v | y -- v & ~~ [disjoint L v & L y]].
+have /subsetPn[c cL cU] : ~~ (L v \subset U).
+  apply: contraTN (earlier_lt v) => /subset_leq_card/leq_trans/(_ (leq_imset_card _ _)).
+  rewrite -leqNgt => /leq_trans; apply; apply/subset_leq_card/subsetP => y.
+  rewrite !inE => /and3P[/andP[yv yW] vy LvLy]; rewrite vy LvLy andbT ltn_neqAle vmax //.
+  by rewrite andbT /=; apply: contraNneq LvLy => e; apply: rk_disj; rewrite 1?sg_sym // e.
+have new y : y \in W :\ v -> v -- y -> c != f y.
+  move=> yW vy; case: (boolP [disjoint L v & L y]) => [dis|LvLy].
+    by apply: contraTneq (fL y yW) => <-; rewrite (disjointFr dis cL).
+  by apply: contraNneq cU => ->; apply: imset_f; rewrite inE yW sg_sym vy.
+exists (fun x => if x == v then c else f x); split=> [x xW|x y xW yW xy].
+  by case: eqP => [->//|/eqP xv]; apply: fL; rewrite !inE xv.
+have [xv|xv] := eqVneq x v; have [yv|yv] := eqVneq y v.
+- by rewrite xv yv sg_irrefl in xy.
+- by apply: new; rewrite ?inE ?yv ?yW // -xv.
+- by rewrite eq_sym; apply: new; rewrite ?inE ?xv ?xW // -yv sg_sym.
+- by apply: fP; rewrite // !inE ?xv ?yv.
+Qed.
+
+End GreedyListColoring.
+
+(** ** Blow-up of a simple graph *)
+
+Section SgraphBlowup.
+Variables (H : sgraph) (j : nat).
+
+Definition sgraph_blowup_rel : rel (H * 'I_j) := fun u v => u.1 -- v.1.
+
+Lemma sgraph_blowup_sym : symmetric sgraph_blowup_rel.
+Proof. by move=> u v; exact: sg_sym. Qed.
+
+Lemma sgraph_blowup_irrefl : irreflexive sgraph_blowup_rel.
+Proof. by move=> u; exact: sg_irrefl. Qed.
+
+(** The blow-up [H[j]] (lexicographic product of [H] by [j] independent vertices): every vertex
+    of [H] is replaced by [j] independent copies, two copies being adjacent when their originals
+    are. *)
+Definition sgraph_blowup : sgraph := SGraph sgraph_blowup_sym sgraph_blowup_irrefl.
+
+Lemma sgraph_blowup_opn (u : sgraph_blowup) : N(u) = setX N(u.1) [set: 'I_j].
+Proof. by apply/setP => -[b i]; rewrite !inE andbT. Qed.
+
+Lemma sgraph_blowup_deg (u : sgraph_blowup) : #|N(u)| = #|N(u.1)| * j.
+Proof. by rewrite sgraph_blowup_opn cardsX cardsT card_ord. Qed.
+
+End SgraphBlowup.

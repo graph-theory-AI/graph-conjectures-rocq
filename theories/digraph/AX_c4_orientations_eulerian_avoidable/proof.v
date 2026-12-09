@@ -1,0 +1,9 @@
+From GC.digraph.AX_c4_orientations_eulerian_avoidable Require Import main(AX_c4_orientations_eulerian_avoidable).
+From GC.digraph.AX_c4_orientations_eulerian_avoidable Require counterexample.
+
+Theorem AX_c4_orientations_eulerian_avoidable_fails : ~ AX_c4_orientations_eulerian_avoidable.
+Proof. exact counterexample.c4_orientations_not_eulerian_avoidable. Qed.
+
+Check (AX_c4_orientations_eulerian_avoidable_fails :
+  ~ GC.digraph.AX_c4_orientations_eulerian_avoidable.main.AX_c4_orientations_eulerian_avoidable).
+Print Assumptions AX_c4_orientations_eulerian_avoidable_fails.

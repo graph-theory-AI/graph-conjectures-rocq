@@ -1,0 +1,10 @@
+From GC.digraph.AX_vertex_transitive_digraph_linear_perimeter_gap Require Import main(AX_vertex_transitive_digraph_linear_perimeter_gap).
+From GC.digraph.AX_vertex_transitive_digraph_linear_perimeter_gap Require perimeter_gap.
+
+Theorem AX_vertex_transitive_digraph_linear_perimeter_gap_holds :
+  AX_vertex_transitive_digraph_linear_perimeter_gap.
+Proof. exact perimeter_gap.perimeter_gap. Qed.
+
+Check (AX_vertex_transitive_digraph_linear_perimeter_gap_holds :
+  GC.digraph.AX_vertex_transitive_digraph_linear_perimeter_gap.main.AX_vertex_transitive_digraph_linear_perimeter_gap).
+Print Assumptions AX_vertex_transitive_digraph_linear_perimeter_gap_holds.

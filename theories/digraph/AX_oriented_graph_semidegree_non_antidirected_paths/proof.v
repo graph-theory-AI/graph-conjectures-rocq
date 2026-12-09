@@ -1,0 +1,10 @@
+From GC.digraph.AX_oriented_graph_semidegree_non_antidirected_paths Require Import main(AX_oriented_graph_semidegree_non_antidirected_paths).
+From GC.digraph.AX_oriented_graph_semidegree_non_antidirected_paths Require counterexample.
+
+Theorem AX_oriented_graph_semidegree_non_antidirected_paths_fails :
+  ~ AX_oriented_graph_semidegree_non_antidirected_paths.
+Proof. exact counterexample.counterexample. Qed.
+
+Check (AX_oriented_graph_semidegree_non_antidirected_paths_fails :
+  ~ GC.digraph.AX_oriented_graph_semidegree_non_antidirected_paths.main.AX_oriented_graph_semidegree_non_antidirected_paths).
+Print Assumptions AX_oriented_graph_semidegree_non_antidirected_paths_fails.

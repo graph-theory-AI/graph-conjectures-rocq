@@ -1615,3 +1615,89 @@ Proof.
 rewrite -!sum1_card [LHS]big_mkcond big_sumType /= !(big_mkcond (fun i => i \in _)).
 by congr (_ + _); apply: eq_bigr => x _; rewrite inE.
 Qed.
+
+(** ** Finite checks by computation
+
+A universal statement over a finite type is decided as [all] on [enum], and over an ordinal
+type as [all] on [iota], which computes (the enumeration of an ordinal type does not); a
+cardinal is computed as a [count]. *)
+
+Lemma all1P (T : finType) (p : pred T) : all p (enum T) -> forall x, p x.
+Proof. by move/allP => h x; apply: h; rewrite mem_enum. Qed.
+
+Lemma all2P (T : finType) (r : rel T) :
+  all (fun x => all (r x) (enum T)) (enum T) -> forall x y, r x y.
+Proof. by move/all1P => h x; apply/all1P/h. Qed.
+
+Lemma all3P (T : finType) (r : T -> T -> T -> bool) :
+  all (fun x => all (fun y => all (r x y) (enum T)) (enum T)) (enum T) -> forall x y z, r x y z.
+Proof. by move/all2P => h x y; apply/all1P/h. Qed.
+
+Lemma card_count (T : finType) (A : pred T) : #|A| = count A (enum T).
+Proof. by rewrite cardE size_filter enumT. Qed.
+
+Lemma ord_all m (k : 'I_m) (P : pred nat) : all P (iota 0 m) -> P k.
+Proof. by move=> /allP h; apply: h; rewrite mem_iota ltn_ord. Qed.
+
+Lemma ord_all2 m n (k : 'I_m) (l : 'I_n) (P : nat -> pred nat) :
+  all (fun k => all (P k) (iota 0 n)) (iota 0 m) -> P k l.
+Proof. by move=> /(ord_all k)/(ord_all l). Qed.
+
+Lemma card_ord_count n (P : pred nat) : #|[set a : 'I_n | P a]| = count P (iota 0 n).
+Proof. by rewrite -val_enum_ord count_map cardsE cardE size_filter enumT. Qed.
+
+(** ** Sums of natural numbers *)
+
+(** The sum of an indicator. *)
+Lemma sum_mem (T : finType) (A : {set T}) : \sum_x (x \in A) = #|A|.
+Proof. by rewrite -sum1_card [RHS]big_mkcond; apply: eq_bigr => x _; case: (x \in A). Qed.
+
+(** A sum reduces to a set containing the support. *)
+Lemma sum_support (T : finType) (g : T -> nat) (X : {set T}) :
+  [set x | 0 < g x] \subset X -> \sum_x g x = \sum_(x in X) g x.
+Proof.
+move=> /subsetP sub; rewrite [RHS]big_rmcond // => x.
+by apply: contraNeq => gx; apply: sub; rewrite inE lt0n.
+Qed.
+
+(** A sum of terms that are 0 or 1 modulo [k] is congruent to the number of non-zero terms. *)
+Lemma sum_mod_count k (I : finType) (P : pred I) (F : I -> nat) : 1 < k ->
+  (forall i, F i = 0 \/ F i %% k = 1) ->
+  \sum_(i | P i) F i = \sum_(i | P i) (0 < F i) %[mod k].
+Proof.
+move=> k1 F01; rewrite -modn_summ -[RHS]modn_summ; congr (_ %% k); apply: eq_bigr => i _.
+by case: (F01 i) => [->|]; rewrite // lt0n; case: eqP => [->|_ ->]; rewrite ?mod0n ?modn_small.
+Qed.
+
+(** ** Edges at a vertex, bipartitions *)
+
+Lemma incident_edgesE (G : sgraph) (v : G) :
+  [set e in E(G) | v \in e] = [set [set v; y] | y in N(v)].
+Proof.
+apply/setP => e; rewrite inE; apply/andP/imsetP => [[/edgesP[x [y [-> xy]]]] |[y vy ->]].
+  by rewrite !inE => /orP[] /eqP ->; [exists y | exists x; rewrite 1?setUC];
+    rewrite // in_opn // sgP.
+by rewrite in_edges -in_opn set21.
+Qed.
+
+(** A vertex is in as many edges as it has neighbours. *)
+Lemma card_incident_edges (G : sgraph) (v : G) : #|[set e in E(G) | v \in e]| = #|N(v)|.
+Proof. by rewrite incident_edgesE card_in_imset // => y y' _ _ /doubleton_eq_left. Qed.
+
+Lemma bipartitionC (G : diGraph) (X : {set G}) : bipartition X -> bipartition (~: X).
+Proof. by move=> hX x y /hX; rewrite !inE => ->. Qed.
+
+(** ** Adjacency in cycles *)
+
+(** Adjacency in [cycle_graph n], on positions. *)
+Lemma cycle_edge n (a b : 'I_n) : 1 < n -> (a : cycle_graph n) -- b =
+  [|| b == a.+1 :> nat, a == b.+1 :> nat, b.+1 == a + n | a.+1 == b + n].
+Proof.
+move=> n1; have succ (x y : 'I_n) : (x.+1 %% n == y) = (y == x.+1 :> nat) || (x.+1 == y + n).
+  have := ltn_ord x; rewrite leq_eqVlt => /orP[/eqP xn|xn].
+    by rewrite xn modnn (ltn_eqF (ltn_ord y)) -[X in X == _ + _]add0n eqn_add2r.
+  by rewrite modn_small // eq_sym (ltn_eqF (leq_trans xn (leq_addl y n))) orbF.
+rewrite /edge_rel /= !succ; have [<-|_] := eqVneq a b.
+  by rewrite (ltn_eqF (ltnSn a)) -addn1 eqn_add2l (ltn_eqF n1).
+by rewrite /= -!orbA; case: (a.+1 == b + n); rewrite ?orbT // orbF.
+Qed.

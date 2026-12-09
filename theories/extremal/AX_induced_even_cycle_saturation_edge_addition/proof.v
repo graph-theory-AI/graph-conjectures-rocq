@@ -1,0 +1,10 @@
+From GC.extremal.AX_induced_even_cycle_saturation_edge_addition Require Import main(AX_induced_even_cycle_saturation_edge_addition).
+From GC.extremal.AX_induced_even_cycle_saturation_edge_addition Require saturation.
+
+Theorem AX_induced_even_cycle_saturation_edge_addition_holds :
+  AX_induced_even_cycle_saturation_edge_addition.
+Proof. exact saturation.saturation. Qed.
+
+Check (AX_induced_even_cycle_saturation_edge_addition_holds :
+  GC.extremal.AX_induced_even_cycle_saturation_edge_addition.main.AX_induced_even_cycle_saturation_edge_addition).
+Print Assumptions AX_induced_even_cycle_saturation_edge_addition_holds.

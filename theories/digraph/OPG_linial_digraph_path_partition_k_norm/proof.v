@@ -1,0 +1,10 @@
+From GC.digraph.OPG_linial_digraph_path_partition_k_norm Require Import main(OPG_linial_digraph_path_partition_k_norm).
+From GC.digraph.OPG_linial_digraph_path_partition_k_norm Require linial.
+
+Theorem OPG_linial_digraph_path_partition_k_norm_holds :
+  OPG_linial_digraph_path_partition_k_norm.
+Proof. exact linial.linial. Qed.
+
+Check (OPG_linial_digraph_path_partition_k_norm_holds :
+  GC.digraph.OPG_linial_digraph_path_partition_k_norm.main.OPG_linial_digraph_path_partition_k_norm).
+Print Assumptions OPG_linial_digraph_path_partition_k_norm_holds.

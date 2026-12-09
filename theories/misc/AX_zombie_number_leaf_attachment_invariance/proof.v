@@ -1,0 +1,10 @@
+From GC.misc.AX_zombie_number_leaf_attachment_invariance Require Import main(AX_zombie_number_leaf_attachment_invariance).
+From GC.misc.AX_zombie_number_leaf_attachment_invariance Require counterexample.
+
+Theorem AX_zombie_number_leaf_attachment_invariance_fails :
+  ~ AX_zombie_number_leaf_attachment_invariance.
+Proof. exact counterexample.disproof. Qed.
+
+Check (AX_zombie_number_leaf_attachment_invariance_fails :
+  ~ GC.misc.AX_zombie_number_leaf_attachment_invariance.main.AX_zombie_number_leaf_attachment_invariance).
+Print Assumptions AX_zombie_number_leaf_attachment_invariance_fails.

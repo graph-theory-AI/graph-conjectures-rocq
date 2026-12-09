@@ -1,0 +1,9 @@
+From GC.chromatic.AX_modular_chromatic_index_0k_graphs Require Import main(AX_modular_chromatic_index_0k_graphs).
+From GC.chromatic.AX_modular_chromatic_index_0k_graphs Require counterexample.
+
+Theorem AX_modular_chromatic_index_0k_graphs_fails : ~ AX_modular_chromatic_index_0k_graphs.
+Proof. exact counterexample.counterexample. Qed.
+
+Check (AX_modular_chromatic_index_0k_graphs_fails :
+  ~ GC.chromatic.AX_modular_chromatic_index_0k_graphs.main.AX_modular_chromatic_index_0k_graphs).
+Print Assumptions AX_modular_chromatic_index_0k_graphs_fails.

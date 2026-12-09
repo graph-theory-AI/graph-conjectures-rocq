@@ -1,6 +1,7 @@
-(** * Linear algebra over the rationals: generic coefficients and ranks
+(** * Linear algebra: generic coefficients and ranks
 
-Pattern matrices and independent rows, as used in rank arguments of combinatorics.
+Over the rationals, pattern matrices and independent rows, as used in rank arguments of
+combinatorics.
 
 A pattern matrix is a square matrix whose entries are 0 or variables (an entry [Some s] of the
 pattern is the variable [s], an entry [None] is 0), evaluated at an assignment [x] of the
@@ -17,7 +18,12 @@ the rows of a matrix split into blocks with disjoint column supports are indepen
 block is, and the rank is at most the size of a cover of the nonzero entries by rows and
 columns.
 
-Used by the proof of Seymour's second neighbourhood conjecture
+Over any field, orthogonal row spaces have ranks summing to at most the dimension, and adding
+to [M] a family dual to a family orthogonal to [M] increases the rank by its size; over an
+ordered field, every vector is the sum of a vector of a row space and of a vector orthogonal to
+it.
+
+The sections on the rationals are used by the proof of Seymour's second neighbourhood conjecture
 (theories/digraph/OPG_seymour_second_neighborhood_outdegree), which follows the paper of
 OpenAI, a model-generated manuscript that is not peer reviewed,
 https://github.com/openai/math/blob/3344da59991ed94f9ba711217b29c1d760badfa6/preprints/A-proof-of-Seymours-second-neighborhood-conjecture-September-23-2026/paper.pdf
@@ -274,4 +280,76 @@ have -> : A = Ds *m A + (A - Ds *m A) *m Dt.
 rewrite (leq_trans (mxrank_add _ _)) // leq_add //.
   exact: leq_trans (mxrankM_maxl _ _) (rank_diag_set s).
 exact: leq_trans (mxrankM_maxr _ _) (rank_diag_set t).
+Qed.
+
+(** ** Orthogonality and ranks over a field
+
+The row spaces of [P] and [Q] are orthogonal when [Q <= kermx P^T] (every row of [Q] is
+orthogonal to every row of [P]). *)
+
+Section Orthogonality.
+Variables (F : fieldType) (d : nat).
+
+(** Orthogonal spaces have ranks summing to at most the dimension. *)
+Lemma rank_orth m1 m2 (P : 'M[F]_(m1, d)) (Q : 'M[F]_(m2, d)) :
+  (Q <= kermx P^T)%MS -> (\rank P + \rank Q <= d)%N.
+Proof.
+move=> sQ; rewrite -leq_subRL ?rank_leq_col //.
+by rewrite -(mxrank_tr P) -mxrank_ker mxrankS.
+Qed.
+
+(** A matrix orthogonal to every generator of a sum is orthogonal to the sum. *)
+Lemma orth_sum (I : finType) (A : {pred I}) m (M : 'M[F]_(m, d)) (w : I -> 'rV[F]_d) :
+  (forall i, i \in A -> M *m (w i)^T = 0) -> (M <= kermx (\sum_(i in A) <<w i>>)%MS^T)%MS.
+Proof.
+move=> h; apply/sub_kermxP/trmx_inj; rewrite trmx_mul trmxK trmx0; apply/sub_kermxP.
+apply/sumsmx_subP => i iA; rewrite genmxE; apply/sub_kermxP/trmx_inj.
+by rewrite trmx_mul trmxK h // trmx0.
+Qed.
+
+(** If the [u i] and the [v j] are dual families and [M] is orthogonal to the [v j], adding the
+    [u i] to [M] increases the rank by their number. *)
+Lemma rank_dual (I : finType) (A : {set I}) m (M : 'M[F]_(m, d)) (u v : I -> 'rV[F]_d) :
+  (forall j, j \in A -> M *m (v j)^T = 0) ->
+  (forall i j, i \in A -> j \in A -> ((u i *m (v j)^T) 0 0 == 0) = (i != j)) ->
+  (\rank M + #|A| <= \rank (M + \sum_(i in A) <<u i>>)%MS)%N.
+Proof.
+move=> Mv uv; set X := (M + _)%MS.
+pose C : 'M[F]_(d, #|A|) := \matrix_(r, l) v (enum_val l) 0 r.
+rewrite -(mxrank_mul_ker X C) addnC leq_add //; last first.
+  apply: mxrankS; rewrite sub_capmx addsmxSl; apply/sub_kermxP/matrixP => r l.
+  transitivity ((M *m (v (enum_val l))^T) r 0); last by rewrite Mv ?enum_valP // !mxE.
+  by rewrite !mxE; apply: eq_bigr => q _; rewrite !mxE.
+rewrite -[X in (X <= _)%N](mxrank1 F); apply/mxrankS/row_subP => l; rewrite row1.
+set i := enum_val l; have iA : i \in A := enum_valP l.
+have uC : u i *m C = ((u i *m (v i)^T) 0 0) *: delta_mx 0 l.
+  apply/matrixP => r l'; rewrite !ord1 !mxE eqxx /=.
+  have [->|ll] := eqVneq l' l; first by rewrite mulr1; apply: eq_bigr => q _; rewrite !mxE.
+  rewrite mulr0; transitivity ((u i *m (v (enum_val l'))^T) 0 0).
+    by rewrite mxE; apply: eq_bigr => q _; rewrite !mxE.
+  by apply/eqP; rewrite uv ?enum_valP // (inj_eq enum_val_inj) eq_sym.
+have d0 : (u i *m (v i)^T) 0 0 != 0 by rewrite uv // eqxx.
+rewrite -(scale1r (delta_mx 0 l)) -(mulVf d0) -scalerA -uC scalemx_sub // submxMr //.
+by apply: submx_trans (addsmxSr M _); rewrite (sumsmx_sup i) // genmxE.
+Qed.
+
+End Orthogonality.
+
+(** Over an ordered field, every row vector is the sum of a vector of the row space of [D] and
+    of a vector [y] orthogonal to the rows of [D] ([y *m D^T = 0]). *)
+Lemma row_ker_decomp (R : realFieldType) m n (D : 'M[R]_(m, n)) (w : 'rV_n) :
+  exists x : 'rV_m, exists2 y : 'rV_n, w = x *m D + y & y *m D^T = 0.
+Proof.
+have cap0 : (D :&: kermx D^T = 0)%MS.
+  apply/eqP/rowV0P => z; rewrite sub_capmx => /andP[/submxP[x ->] /sub_kermxP zD].
+  have : (x *m D) *m (x *m D)^T = 0 by rewrite trmx_mul mulmxA zD mul0mx.
+  move/matrixP/(_ 0 0); rewrite !mxE => /eqP.
+  rewrite psumr_eq0; first [by move=> i _; rewrite !mxE -expr2 sqr_ge0 | idtac].
+  move=> /allP z0; apply/matrixP => i j; rewrite !mxE ord1.
+  by move: (z0 j (mem_index_enum j)); rewrite !mxE -expr2 sqrf_eq0 => /eqP.
+have : (w <= D + kermx D^T)%MS.
+  apply: submx_trans (submx1 w) _; rewrite sub1mx /row_full.
+  by rewrite mxrank_disjoint_sum ?cap0 // mxrank_ker mxrank_tr subnKC ?rank_leq_col.
+case/sub_addsmxP => -[x v] ->; exists x, (v *m kermx D^T) => //.
+by apply/sub_kermxP; rewrite submxMl.
 Qed.

@@ -1,0 +1,10 @@
+From GC.homomorphism.OPG_fractional_power_chromatic_3_3_2_delta Require Import main(OPG_fractional_power_chromatic_3_3_2_delta).
+From GC.homomorphism.OPG_fractional_power_chromatic_3_3_2_delta Require bound.
+
+Theorem OPG_fractional_power_chromatic_3_3_2_delta_holds :
+  OPG_fractional_power_chromatic_3_3_2_delta.
+Proof. exact bound.fractional_power_bound. Qed.
+
+Check (OPG_fractional_power_chromatic_3_3_2_delta_holds :
+  GC.homomorphism.OPG_fractional_power_chromatic_3_3_2_delta.main.OPG_fractional_power_chromatic_3_3_2_delta).
+Print Assumptions OPG_fractional_power_chromatic_3_3_2_delta_holds.

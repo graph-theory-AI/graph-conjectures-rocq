@@ -2,12 +2,12 @@
 
     The Mycielskian of [G] consists of a copy of [G], a stable set formed by a shadow of each
     vertex of [G], adjacent to the copies of its neighbours, and a root adjacent to the shadows.
-    If [G] is nonempty, its clique number is that of [G] (but at least 2), and its chromatic
-    number is that of [G] plus one. *)
+    It is triangle-free if [G] is.  If [G] is nonempty, its clique number is that of [G] (but at
+    least 2), and its chromatic number is that of [G] plus one. *)
 
 From GraphTheory Require Import preliminaries digraph sgraph dom coloring.
 From mathcomp Require Import boot.
-From GC.GraphLib Require Import chromatic.
+From GC.GraphLib Require Import misc chromatic.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -43,6 +43,10 @@ Local Abbreviation root := mycielski_root.
 
 Lemma mycielski_copy_inj : injective copy.
 Proof. by move=> x y []. Qed.
+
+(** The Mycielskian of a triangle-free graph is triangle-free. *)
+Lemma triangle_free_mycielski : triangle_free G -> triangle_free mycielski.
+Proof. by move=> tf [[x|x]|] [[y|y]|] [[z|z]|] //=; apply: tf. Qed.
 
 Lemma stable_mycielski_shadow : stable [set shadow x | x : G].
 Proof. by apply/stableP => _ _ /imsetP[x _ ->] /imsetP[y _ ->]. Qed.

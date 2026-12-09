@@ -12,7 +12,7 @@ GraphTheory: [N(v)] (out-neighbourhood), [num_edges D], [induced A] (induced sub
 [inhabited (D1 ≃ D2)] and [inhabited (H ⇀ D)] in propositions. *)
 
 (* [digraph] comes last: [induced] and [induced_rel] are those of digraphs, not of sgraphs *)
-From GraphTheory Require Import sgraph coloring digraph.
+From GraphTheory Require Import preliminaries sgraph coloring digraph.
 From mathcomp Require Import boot perm.
 From GC.GraphLib Require Import misc homomorphism.
 
@@ -38,6 +38,10 @@ Definition is_transitive_tournament (D : diGraph) : Prop :=
 
 (** The transitive tournament on [n] vertices. *)
 Definition transitive_tournament (n : nat) : diGraph := DiGraph [rel u v : 'I_n | u < v].
+
+(** The directed cycle on [n] vertices, with an arc from [i] to [i + 1 mod n] ([2 <= n] is
+    meant: [n = 1] gives a loop). *)
+Definition dicycle_digraph (n : nat) : diGraph := DiGraph (fun i j : 'I_n => ordS i == j).
 
 (** ** Underlying graph *)
 
@@ -830,7 +834,14 @@ Qed.
 
 End NS.
 
-(** ** Deletion of arcs, blow-up by transitive tournaments *)
+(** ** Oriented digraphs, deletion of arcs, blow-up by transitive tournaments *)
+
+Lemma oriented_loopless (D : diGraph) : oriented D -> irreflexive (@edge_rel D).
+Proof. by move=> oD x; apply/negP => xx; have := oD x x xx; rewrite xx. Qed.
+
+Lemma digraph_subst_oriented (D : diGraph) (u : D) (G : diGraph) :
+  oriented D -> oriented G -> oriented (digraph_subst u G).
+Proof. by move=> oD oG [x|x] [y|y] /=; [apply: oD | apply: oD | apply: oD | apply: oG]. Qed.
 
 Lemma oriented_del_arcs (D : diGraph) (F : {set D * D}) : oriented D -> oriented (del_arcs F).
 Proof. by move=> oD x y /andP[/oD yx _]; apply/nandP; left. Qed.
@@ -854,4 +865,261 @@ move=> oD [u a] [v b]; have loop (w : D) : ~~ (w -- w).
 rewrite !tt_edgeE /= negb_or negb_and => /orP[uv|/andP[/eqP<- ab]].
   by rewrite oD //=; case: eqP uv => [->|//]; rewrite (negbTE (loop u)).
 by rewrite loop eqxx /= -leqNgt ltnW.
+Qed.
+
+(** ** Dicolourings
+
+A colouring is a dicolouring when no directed cycle is monochromatic, that is, when a single
+numbering of the vertices increases along the arcs whose ends have the same colour ([dicoloring],
+with colours in any type).  [dicolorableP] relates it to [dicolorable]. *)
+
+Definition dicoloring (D : diGraph) (T : Type) (col : D -> T) : Prop :=
+  exists phi : D -> nat, forall u v, u -- v -> col u = col v -> phi u < phi v.
+
+(** A dicolouring pulls back along an arc-preserving map, also when colours are merged. *)
+Lemma dicoloring_pullback (D1 D2 : diGraph) (h : D1 -> D2) T1 T2 (col1 : D1 -> T1)
+    (col2 : D2 -> T2) :
+  (forall x y, x -- y -> h x -- h y) -> (forall x y, col1 x = col1 y -> col2 (h x) = col2 (h y)) ->
+  dicoloring col2 -> dicoloring col1.
+Proof.
+by move=> hom eq_col [phi inc]; exists (phi \o h) => u v uv /eq_col; apply/inc/hom.
+Qed.
+
+(** A dicolouring stays one when colours are merged. *)
+Lemma dicoloring_merge (D : diGraph) T1 T2 (col1 : D -> T1) (col2 : D -> T2) :
+  (forall x y, col1 x = col1 y -> col2 x = col2 y) -> dicoloring col2 -> dicoloring col1.
+Proof. by move=> eq_col [phi inc]; exists phi => u v uv /eq_col; apply: inc. Qed.
+
+Section Dicoloring.
+Variable D : diGraph.
+
+Lemma dicolorableP k : dicolorable D k <-> exists col : D -> 'I_k, dicoloring col.
+Proof.
+split=> [[col acyc]|[col [phi inc]]]; last first.
+  exists col => i; apply/acyclic_inducedP; exists phi => u v.
+  by rewrite !inE => /eqP cu /eqP cv uv; apply: inc; rewrite // cu cv.
+have /fin_all_exists[phi phiP] : forall i, exists phi : D -> nat,
+    {in [set v | col v == i] &, forall u v, u -- v -> phi u < phi v}.
+  by move=> i; apply/acyclic_inducedP.
+exists col, (fun v => phi (col v) v) => u v uv cuv.
+by rewrite -cuv; apply: (phiP (col u)); rewrite ?inE ?cuv.
+Qed.
+
+Lemma dicolorable_mono j k : dicolorable D j -> j <= k -> dicolorable D k.
+Proof.
+move=> /dicolorableP[col dcol] le_jk; apply/dicolorableP; exists (widen_ord le_jk \o col).
+by apply: dicoloring_merge dcol => x y /(congr1 val) /= /val_inj.
+Qed.
+
+(** A loopless digraph is dicoloured by giving each vertex its own colour. *)
+Lemma dicolorable_card : irreflexive (@edge_rel D) -> dicolorable D #|D|.
+Proof.
+move=> loopless; apply/dicolorableP; exists enum_rank, (fun=> 0) => u v uv /enum_rank_inj eq_uv.
+by rewrite eq_uv loopless in uv.
+Qed.
+
+Lemma dichromatic_number_le k : dicolorable D k -> dichromatic_number D <= k.
+Proof.
+move=> [col acyc]; rewrite /dichromatic_number.
+have [lt_kD|le_Dk] := ltnP k #|D|.+1; last first.
+  apply: leq_trans (ltnW le_Dk); elim/big_ind: _ => // [x y xD _|i _]; first by rewrite geq_min xD.
+  by rewrite -ltnS.
+have : Ordinal lt_kD \in index_enum 'I_#|D|.+1 by rewrite mem_index_enum.
+elim: (index_enum _) => //= j r IH; rewrite inE big_cons => /predU1P[<-|kr].
+  rewrite ifT ?geq_minl //; apply/existsP; exists [ffun x => col x].
+  by apply/forallP => i; under eq_finset => v do rewrite ffunE.
+by case: ifP => _; rewrite ?geq_min IH ?orbT.
+Qed.
+
+Lemma dichromatic_number_gt k :
+  irreflexive (@edge_rel D) -> ~ dicolorable D k -> k < dichromatic_number D.
+Proof.
+move=> loopless ncol; have lt j : dicolorable D j -> k < j.
+  by move=> dj; rewrite ltnNge; apply/negP => /(dicolorable_mono dj).
+apply: (big_ind (fun m => k < m)) => [|x y|j /existsP[col /forallP acyc]].
+  exact/lt/dicolorable_card.
+  by rewrite leq_min => ->.
+by apply: lt; exists col.
+Qed.
+
+End Dicoloring.
+
+(** ** Depth-first search forests
+
+A depth-first search of a digraph [D] gives a forest, described by the parent [par y] of each
+vertex [y] ([None] for a root), and the finishing order [f] of the search.  Tree arcs go from a
+parent to its child and decrease [f], and every other arc [u -- v] ([u != v]) either decreases
+[f] or goes from [u] to an ancestor of [u] ([dfs_forest]).
+
+The proof is by induction on the set [A] of vertices to be explored, all reachable inside [A]
+from a set [X] of allowed roots: the search starts at [r] in [X], explores the set [R] of the
+vertices that [r] reaches inside [A] (recursively, from the out-neighbours of [r]), then the rest
+[A :\: R]; no arc leaves [R] inside [A]. *)
+
+(** Induction along increasing values of [f]. *)
+Lemma upward_ind (T : finType) (f : T -> nat) (P : T -> Prop) :
+  (forall y, (forall x, f y < f x -> P x) -> P y) -> forall y, P y.
+Proof.
+move=> IH; elim/(size_ind (fun y => \max_z f z - f y)) => y IHy; apply: IH => x lt.
+by apply: IHy; rewrite ltn_sub2l // (leq_trans lt) ?leq_bigmax.
+Qed.
+
+(** If [P] is closed along [e], a path whose last vertex is not in [P] avoids [P]. *)
+Local Lemma path_notin (T : eqType) (e : rel T) (P : pred T) x p :
+  (forall u w, e u w -> P u -> P w) -> path e x p -> ~~ P (last x p) -> all (predC P) (x :: p).
+Proof.
+move=> cl; elim: p x => [|y p IH] x /=; first by rewrite andbT.
+case/andP=> exy /IH /[apply] /= /andP[nPy ->]; rewrite nPy !andbT.
+by apply: contraNN nPy; apply: cl.
+Qed.
+
+Section DFS.
+Variable D : diGraph.
+Implicit Types (A X : {set D}) (par : D -> option D).
+
+(** [x] is the parent of [y]. *)
+Definition parent_rel par : rel D := fun x y => par y == Some x.
+
+(** A search of the vertices of [A] from roots in [X]: tree arcs inside [A], roots in [X], and
+    the arcs inside [A] decrease [f] or go to an ancestor. *)
+Local Lemma dfs_on A X :
+  (forall v, v \in A -> exists2 x, x \in X :&: A & connect (restrict A (--)) x v) ->
+  exists par (f : D -> nat),
+  [/\ forall x y, par y = Some x -> [/\ x \in A, y \in A, x -- y & f y < f x],
+      forall y, y \in A -> par y = None -> y \in X &
+      forall u v, u \in A -> v \in A -> u -- v -> u != v ->
+        f v < f u \/ connect (parent_rel par) v u].
+Proof.
+have [n] := ubnP #|A|; elim: n A X => // n IH A X ltA reach.
+have [A0|[v vA]] := set_0Vmem A.
+  by exists (fun _ => None), (fun _ => 0); split=> // [y|u v]; rewrite A0 inE.
+have [r /setIP[rX rA] _] := reach v vA.
+pose e := restrict A (--); pose R := [set y in A | connect e r y].
+have Rcl u w : e u w -> u \in R -> w \in R.
+  move=> euw; rewrite !inE => /andP[_ ru]; rewrite (connect_trans ru) ?connect1 //.
+  by move: euw; rewrite /e /= andbT => /andP[/andP[]].
+pose A1 := R :\ r; pose A2 := A :\: R.
+have A1E z : (z \in A1) = [&& z != r, z \in A & connect e r z] by rewrite !inE.
+have A2E z : (z \in A2) = (z \notin R) && (z \in A) by rewrite !inE.
+have rR : r \in R by rewrite inE rA connect0.
+have ltr A' : A' \subset A :\ r -> #|A'| < n.
+  by move=> sub; rewrite -ltnS (leq_trans _ ltA) // (cardsD1 r A) rA !ltnS subset_leq_card.
+have [||par1 [f1 [F11 F12 F13]]] := IH A1 [set y | r -- y].
+- by apply/ltr/subsetP => z; rewrite A1E !inE => /and3P[-> ->].
+- move=> y; rewrite A1E => /and3P[yr yA ry].
+  have ry' : r != y by rewrite eq_sym.
+  case/(@connect_restrictP _ _ _ _ _ ry'): ry => -[|x p] /= [pth lst uq sub].
+    by move/eqP: ry'; rewrite lst.
+  case/andP: pth => rx pth; case/andP: uq => rnp uq.
+  have epth : path e r (x :: p).
+    by apply: path_rpath; rewrite /= ?rx ?pth // => z zp; apply: sub; rewrite inE zp orbT.
+  have sub1 : {subset x :: p <= A1}.
+    move=> z zp; have zr : z \in r :: x :: p by rewrite inE zp orbT.
+    rewrite A1E (path_connect epth zr) sub // !andbT.
+    by apply: contraNneq rnp => <-.
+  exists x; first by rewrite in_setI sub1 ?mem_head // inE rx.
+  apply/connectP; exists p; rewrite // path_rpath ?sub1 ?mem_head //.
+  by move=> z zp; apply: sub1; rewrite inE zp orbT.
+have [||par2 [f2 [F21 F22 F23]]] := IH A2 X.
+- apply/ltr/subsetP => z; rewrite A2E in_setD1 => /andP[zR ->]; rewrite andbT.
+  by apply: contraNneq zR => ->.
+- move=> y; rewrite A2E => /andP[yR yA].
+  have [x /setIP[xX xA] /connectP[p pth lst]] := reach y yA.
+  move: yR; rewrite lst => /(path_notin Rcl pth) /= /andP[xR allR].
+  have pA : {subset p <= A} by apply: rpath_sub pth.
+  have inA2 z : z \in x :: p -> z \in A2.
+    rewrite inE A2E => /predU1P[->|zp]; first by rewrite xR.
+    by rewrite pA // andbT; apply: (allP allR).
+  exists x; first by rewrite in_setI xX inA2 ?mem_head.
+  apply/connectP; exists p => //; apply: (sub_in_path (P := mem A2)) pth.
+    by move=> u w uA2 wA2 /= /andP[_ ->]; rewrite uA2 wA2.
+  by apply/allP => z /inA2.
+pose N := (\max_z f1 z).+1.
+pose par y := if y \in A1 then Some (odflt r (par1 y)) else par2 y.
+pose f y := if y \in A1 then f1 y else if y == r then N else f2 y + N.+1.
+have rA1 : r \notin A1 by rewrite A1E eqxx.
+have A2r z : z \in A2 -> (z \notin A1) && (z != r).
+  rewrite A2E A1E => /andP[zR _]; apply/andP; split; last by apply: contraNneq zR => ->.
+  by apply: contra zR => /and3P[_ zA rz]; rewrite inE zA rz.
+have f1N z : f1 z < N by rewrite ltnS leq_bigmax.
+have sub1 : subrel (parent_rel par1) (parent_rel par).
+  move=> x y /eqP E; have [_ yA1 _ _] := F11 _ _ E.
+  by rewrite /parent_rel /par yA1 E.
+have sub2 : subrel (parent_rel par2) (parent_rel par).
+  move=> x y /eqP E; have [_ /A2r/andP[yA1 _] _ _] := F21 _ _ E.
+  by rewrite /parent_rel /par (negbTE yA1) E.
+have root y : y \in A1 -> connect (parent_rel par) r y.
+  elim/(@upward_ind _ f1): y => y IHy yA1; case E: (par1 y) => [x|].
+    have [xA1 _ _ lt] := F11 _ _ E; apply: connect_trans (IHy x lt xA1) (connect1 _).
+    exact: sub1 (introT eqP E).
+  by apply: connect1; rewrite /parent_rel /par yA1 E.
+have A1A z : z \in A1 -> z \in A by rewrite A1E => /and3P[].
+have A2A z : z \in A2 -> z \in A by rewrite A2E => /andP[].
+exists par, f; split.
+- move=> x y; rewrite /par /f; case: ifP => yA1.
+    case E: (par1 y) => [x'|] /= [<-].
+      have [x'A1 _ x'y lt] := F11 _ _ E.
+      by rewrite x'A1; split=> //; apply: A1A.
+    by have := F12 _ yA1 E; rewrite inE (negbTE rA1) eqxx; split=> //; apply: A1A.
+  move=> /F21[xA2 yA2 xy lt]; have /andP[xA1 xr] := A2r x xA2.
+  have /andP[_ yr] := A2r y yA2.
+  by rewrite (negbTE xA1) (negbTE xr) (negbTE yr) ltn_add2r; split=> //; apply: A2A.
+- move=> y yA; rewrite /par; case: ifP => // yA1 E.
+  have [->|yr] := eqVneq y r; first exact: rX.
+  apply: F22 E; rewrite A2E yA andbT; apply: contraFN yA1 => yR.
+  by rewrite A1E yr; rewrite inE in yR.
+- move=> u w uA wA uw uDw; rewrite /f.
+  have [uR|uR] := boolP (u \in R).
+    have wR : w \in R by apply: Rcl uR; rewrite /e /= uA wA uw.
+    have [eur|ur] := eqVneq u r.
+      have wA1 : w \in A1 by rewrite in_setD1 wR andbT -eur eq_sym.
+      by left; rewrite wA1 eur (negbTE rA1).
+    have uA1 : u \in A1 by rewrite in_setD1 ur uR.
+    have [->|wr] := eqVneq w r; first by right; apply: root.
+    have wA1 : w \in A1 by rewrite in_setD1 wr wR.
+    rewrite uA1 wA1; have [|con] := F13 u w uA1 wA1 uw uDw; first by left.
+    by right; apply: connect_mono con.
+  have uA2 : u \in A2 by rewrite A2E uR uA.
+  have /andP[uA1 ur] := A2r u uA2; rewrite (negbTE uA1) (negbTE ur).
+  have [wR|wR] := boolP (w \in R).
+    left; apply: leq_trans (leq_addl (f2 u) N.+1); rewrite ltnS.
+    case: ifP => wA1; first exact: ltnW.
+    by case: eqP => // /eqP wr; move: wA1; rewrite in_setD1 wr wR.
+  have wA2 : w \in A2 by rewrite A2E wR wA.
+  have /andP[wA1 wr] := A2r w wA2; rewrite (negbTE wA1) (negbTE wr) ltn_add2r.
+  have [|con] := F23 u w uA2 wA2 uw uDw; first by left.
+  by right; apply: connect_mono con.
+Qed.
+
+Theorem dfs_forest : exists par (f : D -> nat),
+  (forall x y, par y = Some x -> x -- y /\ f y < f x) /\
+  (forall u v, u -- v -> u != v -> f v < f u \/ connect (parent_rel par) v u).
+Proof.
+have [|par [f [F1 _ F3]]] := @dfs_on setT setT.
+  by move=> v _; exists v; rewrite ?inE ?connect0.
+by exists par, f; split=> [x y /F1[]|u v]; last apply: F3; rewrite ?inE.
+Qed.
+
+End DFS.
+
+(** ** Walks of the underlying graph *)
+
+(** A vertex reachable from [u] in [D] is connected to [u] in the underlying graph. *)
+Lemma connect_underlying (D : diGraph) (u v : D) :
+  connect (@edge_rel D) u v -> connect (@edge_rel (underlying D)) u v.
+Proof.
+apply: connect_sub => {}u {}v uv; have [<-|nuv] := eqVneq u v; first exact: connect0.
+by apply: connect1; rewrite /edge_rel /= nuv /= uv.
+Qed.
+
+(** ** Parity of permutations *)
+
+(** A permutation of odd order is even. *)
+Lemma odd_perm_odd_order (T : finType) (s : {perm T}) m :
+  odd m -> (s ^+ m = 1)%g -> odd_perm s = false.
+Proof.
+have E i : odd_perm (s ^+ i)%g = odd i && odd_perm s.
+  elim: i => [|i IH]; rewrite ?odd_perm1 // expgS odd_permM IH /=.
+  by case: (odd_perm s); case: (odd i).
+by move=> om sm; move: (E m); rewrite sm odd_perm1 om.
 Qed.

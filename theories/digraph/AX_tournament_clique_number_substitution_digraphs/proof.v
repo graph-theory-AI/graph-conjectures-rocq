@@ -1,0 +1,10 @@
+From GC.digraph.AX_tournament_clique_number_substitution_digraphs Require Import main(AX_tournament_clique_number_substitution_digraphs).
+From GC.digraph.AX_tournament_clique_number_substitution_digraphs Require counterexample.
+
+Theorem AX_tournament_clique_number_substitution_digraphs_fails :
+  ~ AX_tournament_clique_number_substitution_digraphs.
+Proof. exact counterexample.disproof. Qed.
+
+Check (AX_tournament_clique_number_substitution_digraphs_fails :
+  ~ GC.digraph.AX_tournament_clique_number_substitution_digraphs.main.AX_tournament_clique_number_substitution_digraphs).
+Print Assumptions AX_tournament_clique_number_substitution_digraphs_fails.
