@@ -11,7 +11,8 @@ on ['I_N] and their complements ([ramsey_arrows_pathsP]). *)
 
 From GraphTheory Require Import preliminaries digraph sgraph.
 From mathcomp Require Import boot perm.
-From GC.GraphLib Require Import misc(seq_simple_path) cycle(path_graph_edge).
+From GC.GraphLib Require Import misc(seq_simple_path, seq_simple_pathE, seq_simple_path_cons,
+  seq_simple_path_rev, seq_simple_path_take) cycle(path_graph_edge).
 From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require main.
 
 Set Implicit Arguments.
@@ -24,34 +25,6 @@ Abbreviation edge_color_class := main.edge_color_class.
 Abbreviation automorphisms := main.automorphisms.
 Abbreviation ramsey_arrows := main.ramsey_arrows.
 Abbreviation injective_homs := main.injective_homs.
-
-(** ** Simple paths *)
-
-Section SimplePaths.
-Variable G : sgraph.
-Implicit Types s : seq G.
-
-Lemma seq_simple_pathE s : seq_simple_path s = [&& 0 < size s, uniq s & sorted (--) s].
-Proof. by case: s => //= x s; rewrite andbC. Qed.
-
-Lemma seq_simple_path_cons (x y : G) s :
-  seq_simple_path [:: x, y & s] = [&& x -- y, x \notin y :: s & seq_simple_path (y :: s)].
-Proof. by rewrite /= -!andbA; congr (_ && _); rewrite andbCA. Qed.
-
-Lemma seq_simple_path_rev s : seq_simple_path (rev s) = seq_simple_path s.
-Proof.
-rewrite !seq_simple_pathE size_rev rev_uniq rev_sorted.
-by case: s => //= x s; rewrite (eq_path (@sg_sym G)).
-Qed.
-
-(** The first [k] vertices of a simple path form a simple path. *)
-Lemma seq_simple_path_take k s : 0 < k -> seq_simple_path s -> seq_simple_path (take k s).
-Proof.
-rewrite !seq_simple_pathE size_take => k0 /and3P[s0 us ss].
-by rewrite take_uniq ?take_sorted // !andbT; case: ifP.
-Qed.
-
-End SimplePaths.
 
 (** ** Copies of [path_graph k] *)
 

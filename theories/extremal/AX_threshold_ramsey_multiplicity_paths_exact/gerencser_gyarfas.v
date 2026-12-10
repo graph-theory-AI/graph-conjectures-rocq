@@ -29,11 +29,11 @@ gg_blue.v; this file proves the inductive step ([gg_step]) and the induction ([g
 
 From GraphTheory Require Import preliminaries digraph sgraph.
 From mathcomp Require Import boot.
-From GC.GraphLib Require Import misc(seq_simple_path).
+From GC.GraphLib Require Import misc(seq_simple_path, seq_simple_pathE,
+  seq_simple_path_cons, seq_simple_path_take, seq_simple_path_rcons, seq_simple_path_insert,
+  not_sorted_split).
 From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require main.
 From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require Import paths gg_blue.
-From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require Import
-  count_seq(not_sorted_split).
 
 Set Implicit Arguments.
 Unset Strict Implicit.

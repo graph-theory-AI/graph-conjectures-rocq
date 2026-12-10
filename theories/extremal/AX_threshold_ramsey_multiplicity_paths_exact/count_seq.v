@@ -1,14 +1,9 @@
 (** * Sequences: alternating sequences, patterns and counting
 
 General facts on sequences used to count paths in [count.v]:
-- a sequence that is not sorted has two consecutive unrelated elements ([not_sorted_split]);
 - in a sequence alternating between [P] and its complement, there is at most one more element
   of [P] than of its complement, and if there is exactly one more, the pattern is
   [P, ~P, P, ..., ~P, P] ([alt_count_le], [alt_count_eq]);
-- a sequence is determined by its pattern [map g s] and by its subsequences of elements with a
-  given value of [g] ([map_filter_inj]);
-- counting: a duplicate-free sequence in [A] has at most [#|A|] elements ([uniq_size_le]), and
-  the interval [[a, b)] of ['I_n] has [b - a] elements ([card_ord_range]);
 - small facts on arithmetic, ordinals and filters. *)
 
 From GraphTheory Require Import preliminaries.
@@ -21,14 +16,6 @@ Unset Printing Implicit Defensive.
 Section Seqs.
 Variable T : eqType.
 Implicit Types s : seq T.
-
-Lemma not_sorted_split (e : rel T) s :
-  ~~ sorted e s -> exists s1 a b s2, s = s1 ++ [:: a, b & s2] /\ ~~ e a b.
-Proof.
-elim: s => [|x [|y s] IH] //=; case exy: (e x y) => /=.
-  by case/IH => s1 [a [b [s2 [-> ab]]]]; exists (x :: s1), a, b, s2.
-by move=> _; exists [::], x, y, s; rewrite exy.
-Qed.
 
 Lemma sorted_and (e e' : rel T) s :
   sorted e s -> sorted e' s -> sorted [rel x y | e x y && e' x y] s.
@@ -73,37 +60,7 @@ Qed.
 
 End Alternating.
 
-(** A sequence is determined by the values [map g s] and the subsequences of its elements with
-    each value of [g]. *)
-Lemma map_filter_inj (C : eqType) (g : T -> C) s s' : map g s = map g s' ->
-  (forall c, filter (preim g (pred1 c)) s = filter (preim g (pred1 c)) s') -> s = s'.
-Proof.
-elim: s s' => [|x s IH] [|x' s'] //= [gx ms] hf; have := hf (g x); rewrite /= eqxx gx eqxx.
-case=> <- _; congr cons; apply: IH => // c; have := hf c; rewrite /= gx.
-by case: eqP => // _ [].
-Qed.
-
 End Seqs.
-
-Lemma uniq_size_le (T : finType) (A : pred T) (s : seq T) : uniq s -> all A s -> size s <= #|A|.
-Proof.
-move=> us /allP sA; rewrite -(card_uniqP us); apply: subset_leq_card.
-by apply/subsetP => x /sA.
-Qed.
-
-Lemma card_ord_range (n a b : nat) :
-  a <= b -> b <= n -> #|[pred i : 'I_n | a <= i < b]| = b - a.
-Proof.
-move=> ab bn; rewrite cardE -(size_map val) /enum_mem -enumT /=.
-rewrite (@eq_filter _ _ (preim val (fun i => a <= i < b))) // -filter_map val_enum_ord.
-have -> : iota 0 n = iota 0 a ++ iota a (b - a) ++ iota b (n - b).
-  by rewrite catA -iotaD subnKC // -iotaD subnKC.
-rewrite size_filter !count_cat (@eq_in_count _ _ pred0 (iota 0 a)).
-  by move=> i; rewrite mem_iota /= ltnNge => /negPf ->.
-rewrite (@eq_in_count _ _ predT (iota a _)); try by move=> i; rewrite mem_iota subnKC // => /andP[].
-rewrite (@eq_in_count _ _ pred0 (iota b _)) ?count_pred0 ?count_predT ?size_iota ?addn0 //.
-by move=> i; rewrite mem_iota => /andP[bi _] /=; rewrite ltnNge bi andbF.
-Qed.
 
 (** Two inequalities whose sum is an equality are equalities. *)
 Lemma add_tight (x1 y1 x2 y2 : nat) :

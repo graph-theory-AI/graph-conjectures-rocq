@@ -9,7 +9,7 @@ path stays in [A] or in [B], so it has at most [2l - 1] vertices.  A blue path a
 
 From GraphTheory Require Import preliminaries digraph sgraph.
 From mathcomp Require Import boot.
-From GC.GraphLib Require Import misc(seq_simple_path).
+From GC.GraphLib Require Import misc(seq_simple_path, seq_simple_pathE).
 From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require main.
 From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require Import paths.
 

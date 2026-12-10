@@ -1701,3 +1701,88 @@ rewrite /edge_rel /= !succ; have [<-|_] := eqVneq a b.
   by rewrite (ltn_eqF (ltnSn a)) -addn1 eqn_add2l (ltn_eqF n1).
 by rewrite /= -!orbA; case: (a.+1 == b + n); rewrite ?orbT // orbF.
 Qed.
+
+(** ** Sequences *)
+
+(** A sequence that is not sorted has two consecutive unrelated elements. *)
+Lemma not_sorted_split (T : Type) (e : rel T) (s : seq T) :
+  ~~ sorted e s -> exists s1 a b s2, s = s1 ++ [:: a, b & s2] /\ ~~ e a b.
+Proof.
+elim: s => [|x [|y s] IH] //=; case exy: (e x y) => /=.
+  by case/IH => s1 [a [b [s2 [-> ab]]]]; exists (x :: s1), a, b, s2.
+by move=> _; exists [::], x, y, s; rewrite exy.
+Qed.
+
+(** A sequence is determined by the values [map g s] and the subsequences of its elements with
+    each value of [g]. *)
+Lemma map_filter_inj (T C : eqType) (g : T -> C) (s s' : seq T) : map g s = map g s' ->
+  (forall c, filter (preim g (pred1 c)) s = filter (preim g (pred1 c)) s') -> s = s'.
+Proof.
+elim: s s' => [|x s IH] [|x' s'] //= [gx ms] hf; have := hf (g x); rewrite /= eqxx gx eqxx.
+case=> <- _; congr cons; apply: IH => // c; have := hf c; rewrite /= gx.
+by case: eqP => // _ [].
+Qed.
+
+(** The interval [[a, b)] of ['I_n] has [b - a] elements. *)
+Lemma card_ord_range (n a b : nat) :
+  a <= b -> b <= n -> #|[pred i : 'I_n | a <= i < b]| = b - a.
+Proof.
+move=> ab bn; rewrite cardE -(size_map val) /enum_mem -enumT /=.
+rewrite (@eq_filter _ _ (preim val (fun i => a <= i < b))) // -filter_map val_enum_ord.
+have -> : iota 0 n = iota 0 a ++ iota a (b - a) ++ iota b (n - b).
+  by rewrite catA -iotaD subnKC // -iotaD subnKC.
+rewrite size_filter !count_cat (@eq_in_count _ _ pred0 (iota 0 a)).
+  by move=> i; rewrite mem_iota /= ltnNge => /negPf ->.
+rewrite (@eq_in_count _ _ predT (iota a _)); try by move=> i; rewrite mem_iota subnKC // => /andP[].
+rewrite (@eq_in_count _ _ pred0 (iota b _)) ?count_pred0 ?count_predT ?size_iota ?addn0 //.
+by move=> i; rewrite mem_iota => /andP[bi _] /=; rewrite ltnNge bi andbF.
+Qed.
+
+(** ** Simple paths as sequences *)
+
+Section SimplePathLemmas.
+Variable G : diGraph.
+Implicit Types (s : seq G) (x y z : G).
+
+Lemma seq_simple_pathE s : seq_simple_path s = [&& 0 < size s, uniq s & sorted (--) s].
+Proof. by case: s => //= x s; rewrite andbC. Qed.
+
+Lemma seq_simple_path_cons x y s :
+  seq_simple_path [:: x, y & s] = [&& x -- y, x \notin y :: s & seq_simple_path (y :: s)].
+Proof. by rewrite /= -!andbA; congr (_ && _); rewrite andbCA. Qed.
+
+(** The first [k] vertices of a simple path form a simple path. *)
+Lemma seq_simple_path_take k s : 0 < k -> seq_simple_path s -> seq_simple_path (take k s).
+Proof.
+rewrite !seq_simple_pathE size_take => k0 /and3P[s0 us ss].
+by rewrite take_uniq ?take_sorted // !andbT; case: ifP.
+Qed.
+
+(** A simple path extends by a new vertex adjacent to its last vertex. *)
+Lemma seq_simple_path_rcons s x :
+  seq_simple_path s -> x \notin s -> last x s -- x -> seq_simple_path (rcons s x).
+Proof.
+case: s => [|a s] // ps xs ax; move: ps.
+by rewrite !seq_simple_pathE size_rcons rcons_uniq xs /= rcons_path ax => /andP[-> ->].
+Qed.
+
+(** A new vertex adjacent to two consecutive vertices of a simple path can be inserted between
+    them. *)
+Lemma seq_simple_path_insert s1 s2 x y z :
+  seq_simple_path (s1 ++ y :: z :: s2) -> x \notin s1 ++ y :: z :: s2 -> y -- x -> x -- z ->
+  seq_simple_path (s1 ++ y :: x :: z :: s2).
+Proof.
+rewrite !seq_simple_pathE !size_cat /= => /and3P[_ u]; rewrite !sorted_cat_cons /=.
+case/andP=> -> /andP[_ ->] xs -> -> /=; rewrite andbT -cat_rcons -cat1s uniq_catCA /=.
+by rewrite cat_rcons xs u addnS.
+Qed.
+
+End SimplePathLemmas.
+
+(** The reverse of a simple path of a simple graph is a simple path. *)
+Lemma seq_simple_path_rev (G : sgraph) (s : seq G) :
+  seq_simple_path (rev s) = seq_simple_path s.
+Proof.
+rewrite !seq_simple_pathE size_rev rev_uniq rev_sorted.
+by case: s => //= x s; rewrite (eq_path (@sg_sym G)).
+Qed.

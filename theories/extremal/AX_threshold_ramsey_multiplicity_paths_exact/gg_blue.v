@@ -19,10 +19,9 @@ spare pair at the front of [mid] gives one more vertex. *)
 
 From GraphTheory Require Import preliminaries digraph sgraph.
 From mathcomp Require Import boot.
-From GC.GraphLib Require Import misc(seq_simple_path).
+From GC.GraphLib Require Import misc(seq_simple_path, seq_simple_pathE,
+  seq_simple_path_rcons, not_sorted_split).
 From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require Import paths.
-From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require Import
-  count_seq(not_sorted_split).
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -34,7 +33,6 @@ Section Seq.
 Variable T : eqType.
 Implicit Types (s : seq T) (x y : T).
 
-(** A sequence that is not sorted for [e] has two consecutive entries not related by [e]. *)
 Lemma perm_pool S xs mid x y1 y2 :
   perm_eq (S ++ x :: xs ++ y1 :: y2 :: mid) (x :: y1 :: y2 :: S ++ xs ++ mid).
 Proof.
@@ -75,30 +73,6 @@ Qed.
 End Seq.
 
 (** ** Simple paths *)
-
-Section SimplePaths.
-Variable G : sgraph.
-Implicit Types (s : seq G) (x y z : G).
-
-Lemma seq_simple_path_rcons s x :
-  seq_simple_path s -> x \notin s -> last x s -- x -> seq_simple_path (rcons s x).
-Proof.
-case: s => [|a s] // ps xs ax; move: ps.
-by rewrite !seq_simple_pathE size_rcons rcons_uniq xs /= rcons_path ax => /andP[-> ->].
-Qed.
-
-(** A vertex adjacent to two consecutive vertices of a simple path can be inserted between
-    them. *)
-Lemma seq_simple_path_insert s1 s2 x y z :
-  seq_simple_path (s1 ++ y :: z :: s2) -> x \notin s1 ++ y :: z :: s2 -> y -- x -> x -- z ->
-  seq_simple_path (s1 ++ y :: x :: z :: s2).
-Proof.
-rewrite !seq_simple_pathE !size_cat /= => /and3P[_ u]; rewrite !sorted_cat_cons /=.
-case/andP=> -> /andP[_ ->] xs -> -> /=; rewrite andbT -cat_rcons -cat1s uniq_catCA /=.
-by rewrite cat_rcons xs u addnS.
-Qed.
-
-End SimplePaths.
 
 (** ** The greedy construction *)
 

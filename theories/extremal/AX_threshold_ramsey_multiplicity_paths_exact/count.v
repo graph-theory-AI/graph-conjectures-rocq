@@ -21,7 +21,8 @@ Since [2l (2l-2)! < 2 (2l-1)!] for [l >= 2], there are fewer than [(2l)!] of the
 
 From GraphTheory Require Import preliminaries digraph sgraph.
 From mathcomp Require Import boot.
-From GC.GraphLib Require Import misc(seq_simple_path).
+From GC.GraphLib Require Import misc(seq_simple_path, seq_simple_pathE, not_sorted_split,
+  map_filter_inj, card_ord_range).
 From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require main.
 From GC.extremal.AX_threshold_ramsey_multiplicity_paths_exact Require Import paths count_seq.
 
@@ -91,7 +92,8 @@ case Ax: (x < 2 * l); first by rewrite /= Ax; apply: sub_all xs => y /= /eqP<-.
 have : all [pred y : V | 2 * l <= y < 3 * l - 1] (x :: s).
   rewrite /= ltn_ord leqNgt Ax; apply/allP => y /(allP xs) /eqP.
   by rewrite Ax /= ltn_ord andbT => /esym/negbT; rewrite -leqNgt.
-by move/(uniq_size_le ut); rewrite cardB st leqNgt (@leq_trans l) ?ltn_predL ?leq_pmull.
+move=> /allP sA; have := subset_leq_card (introT subsetP sA).
+by rewrite (card_uniqP ut) cardB st leqNgt (@leq_trans l) ?ltn_predL ?leq_pmull.
 Qed.
 
 (** Red paths: at most the permutations of [A] in which [0] and [1] are not consecutive.  The
@@ -195,8 +197,8 @@ move=> st; rewrite seq_simple_pathE => /and3P[_ ut bt].
 pose A := [pred x : V | x < 2 * l].
 have KA (x : V) : x < 2 -> A x by move=> /leq_trans; apply.
 have cB : count (predC A) t <= l.-1.
-  rewrite -cardB -size_filter; apply: uniq_size_le; first exact: filter_uniq.
-  by apply/allP => x; rewrite mem_filter /= ltn_ord -leqNgt andbT => /andP[].
+  rewrite -cardB -size_filter -(card_uniqP (filter_uniq _ ut)); apply/subset_leq_card/subsetP.
+  by move=> x; rewrite mem_filter !inE /= ltn_ord -leqNgt andbT => /andP[].
 have cAB : count A t + count (predC A) t = 2 * l by rewrite count_predC.
 have alt (u v : V) :
     @edge_rel (compl (count_graph l)) u v -> ~~ ((u < 2) && (v < 2)) -> alt_rel A u v.
